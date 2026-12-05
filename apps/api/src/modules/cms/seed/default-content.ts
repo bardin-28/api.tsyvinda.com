@@ -533,12 +533,29 @@ export const DEFAULT_PAGE_CONTENT: Record<PageKey, PageContent> = {
         },
       },
       {
+        id: '019a9c3e-2b71-7c4e-9f0a-5d8e6b1c2a47',
+        type: 'aboutCertifications',
+        anchor: 'certifications',
+        data: {
+          tag: '03',
+          title: {
+            en: 'Courses & certifications',
+            uk: 'Курси та сертифікати',
+          },
+          lede: {
+            en: 'Courses I completed and credentials anyone can verify.',
+            uk: 'Курси, які я пройшов, і сертифікати, які можна перевірити.',
+          },
+          items: [],
+        },
+      },
+      {
         id: 'd8ce4445-6883-4be4-b21a-7f29713063d7',
         type: 'aboutRecommendations',
         anchor: 'recommendations',
         data: {
           recommendations,
-          tag: '03',
+          tag: '04',
           title: {
             en: 'Recommendations',
             uk: 'Рекомендації',
@@ -554,7 +571,7 @@ export const DEFAULT_PAGE_CONTENT: Record<PageKey, PageContent> = {
         type: 'aboutEducation',
         anchor: 'education',
         data: {
-          tag: '04',
+          tag: '05',
           title: {
             en: 'Education',
             uk: 'Освіта',

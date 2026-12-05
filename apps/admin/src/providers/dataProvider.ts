@@ -32,6 +32,8 @@ export interface AdminDataProvider extends DataProvider {
   updatePageSlugs(key: Identifier, slugs: Partial<Record<Locale, string>>): Promise<AdminPage>;
   /** CMS page: uploads an image for an image field (stored at once), returns its public URL. */
   uploadPageImage(file: File): Promise<{ url: string }>;
+  /** A PDF or an image for a page image field that takes PDFs (`POST /admin/pages/files`) */
+  uploadPageFile(file: File): Promise<{ url: string }>;
 }
 
 async function call<T>(request: () => Promise<{ data: T }>): Promise<T> {
@@ -173,5 +175,10 @@ export const dataProvider = {
     const body = new FormData();
     body.append('image', file);
     return call(() => apiClient.post<{ url: string }>('/pages/uploads', body));
+  },
+  uploadPageFile(file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    return call(() => apiClient.post<{ url: string }>('/pages/files', body));
   },
 } as AdminDataProvider;

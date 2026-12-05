@@ -44,13 +44,51 @@ describe('normalizePageContent', () => {
       ['aboutHero', null],
       ['aboutStack', 'stack'],
       ['aboutExperience', 'experience'],
+      ['aboutCertifications', 'certifications'],
       ['aboutRecommendations', 'recommendations'],
       ['aboutEducation', 'education'],
       ['ctaBanner', null],
     ]);
-    // Matched by position and type: the stack keeps its data, the mismatched hero starts empty
+    // Matched by type: the stack keeps its data, the hero (none sent) starts empty
     expect(content.blocks[1]!.data.tag).toBe('07');
     expect(content.blocks[0]!.data.headlineFirst).toEqual({ en: '', uk: '' });
+  });
+
+  it('keeps every section’s content when a section is added between them', () => {
+    // About as saved before it had a certifications section (between experience and recommendations)
+    const savedBefore = DEFAULT_PAGE_CONTENT.about.blocks.filter(
+      (block) => block.type !== 'aboutCertifications',
+    );
+    const content = normalizePageContent('about', {
+      ...DEFAULT_PAGE_CONTENT.about,
+      blocks: savedBefore,
+    });
+
+    expect(content.blocks.map((block) => block.type)).toEqual([
+      'aboutHero',
+      'aboutStack',
+      'aboutExperience',
+      'aboutCertifications',
+      'aboutRecommendations',
+      'aboutEducation',
+      'ctaBanner',
+    ]);
+    for (const saved of savedBefore) {
+      const kept = content.blocks.find((block) => block.type === saved.type)!;
+      expect(kept.id, saved.type).toBe(saved.id);
+      expect(kept.data, saved.type).toEqual(
+        normalizePageContent('about', DEFAULT_PAGE_CONTENT.about).blocks.find(
+          (block) => block.type === saved.type,
+        )!.data,
+      );
+    }
+    expect(content.blocks[3]!.data.items).toEqual([]);
+  });
+
+  it('keeps sections of one type in their sent order', () => {
+    const sent = normalizePageContent('cookie-policy', DEFAULT_PAGE_CONTENT['cookie-policy']);
+    const content = normalizePageContent('cookie-policy', sent);
+    expect(content.blocks.map((block) => block.id)).toEqual(sent.blocks.map((block) => block.id));
   });
 
   it('accepts an uploaded image URL and refuses anything else', () => {

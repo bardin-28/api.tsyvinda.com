@@ -38,9 +38,14 @@ function renderPicker() {
 
 describe('MediaPickerDialog', () => {
   it('lists library images and hands back the chosen one', async () => {
-    const { onSelect } = renderPicker();
+    const { dataProvider, onSelect } = renderPicker();
     const dialog = await screen.findByRole('dialog', { name: 'Media library — Cover' });
     const option = await within(dialog).findByRole('option', { name: 'me.webp' });
+    // Image fields never see PDFs
+    expect(dataProvider.getList).toHaveBeenCalledWith(
+      'media',
+      expect.objectContaining({ filter: { type: 'image' } }),
+    );
     expect(within(dialog).getByText('Used 1×')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Use this image' })).toBeDisabled();
     await userEvent.click(option);

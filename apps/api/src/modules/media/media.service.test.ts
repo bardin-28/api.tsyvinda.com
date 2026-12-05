@@ -20,6 +20,7 @@ const mediaRepo = {
   create: vi.fn((row: object) => row),
   find: vi.fn(async () => [] as { url: string }[]),
   findOne: vi.fn(),
+  findAndCount: vi.fn(async () => [[], 0]),
 };
 const translationRepo = {
   exists: vi.fn(async () => translationsUsing.length > 0),
@@ -158,6 +159,26 @@ describe('MediaService.importExisting', () => {
     expect(insertQb.values).toHaveBeenCalledWith(
       expect.objectContaining({ url: `${BASE}/pages/p.webp` }),
     );
+  });
+});
+
+describe('MediaService.list', () => {
+  const whereOfLastCall = () =>
+    (mediaRepo.findAndCount.mock.calls.at(-1) as unknown as [{ where: unknown }])[0].where;
+
+  it('lists every file unless a type is asked for', async () => {
+    await service.list({ page: 1, perPage: 20 });
+    expect(whereOfLastCall()).toBeUndefined();
+
+    await service.list({ type: 'pdf', page: 1, perPage: 20 });
+    expect(whereOfLastCall()).toEqual([{ mimeType: 'application/pdf' }]);
+  });
+
+  it('keeps the type filter on every search alternative', async () => {
+    await service.list({ q: 'cert', type: 'image', page: 1, perPage: 20 });
+    const where = whereOfLastCall() as { mimeType: { value: string } }[];
+    expect(where).toHaveLength(2);
+    for (const alternative of where) expect(alternative.mimeType.value).toBe('image/%');
   });
 });
 

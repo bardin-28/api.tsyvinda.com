@@ -55,6 +55,8 @@ export interface TextFieldDefinition extends BaseFieldDefinition {
    * text (anything else is shown as typed).
    */
   markup?: boolean;
+  /** Holds a web address: saving is refused unless it starts with `http://` or `https://` */
+  url?: boolean;
 }
 
 export interface StringsFieldDefinition extends BaseFieldDefinition {
@@ -85,11 +87,29 @@ export interface PageLinkFieldDefinition extends BaseFieldDefinition {
   kind: 'pageLink';
 }
 
-/** An image uploaded from the admin panel (`POST /admin/pages/uploads`); stored as its URL. */
+/**
+ * An image uploaded from the admin panel (`POST /admin/pages/uploads`, or `/admin/pages/files`
+ * when it may be a PDF); stored as its URL.
+ */
 export interface ImageFieldDefinition extends BaseFieldDefinition {
   kind: 'image';
   /** Crop in the admin panel before upload (fixed aspect, exported at most `outputWidth` wide) */
   crop?: ImageCropOptions;
+  /** Also accepts a PDF (never cropped); see `ImagePdfOptions` */
+  pdf?: ImagePdfOptions;
+  /**
+   * Filled in by the admin panel from another field (e.g. a PDF's preview), never by hand: the
+   * form does not show it
+   */
+  generated?: boolean;
+}
+
+export interface ImagePdfOptions {
+  /**
+   * Sibling image field (`generated`) that keeps a picture of the PDF's first page, drawn by the
+   * admin panel on upload: the website shows it instead of the PDF; emptied when the file is an image
+   */
+  previewField: string;
 }
 
 export interface ImageCropOptions {
@@ -138,6 +158,15 @@ export const DEFAULT_LIST_MAX = 50;
 
 /** Max length of an image URL. */
 export const IMAGE_URL_MAX = 1024;
+
+/** Uploaded files are stored under their type's extension, so a PDF's URL ends with `.pdf`. */
+export function isPdfUrl(url: string): boolean {
+  const path = url.split(/[?#]/)[0] ?? '';
+  return path.toLowerCase().endsWith('.pdf');
+}
+
+/** Max length of a `url` text (a link to another site). */
+export const LINK_URL_MAX = 1024;
 
 /** Href prefix of an internal link in rich text: `page:about` → the About page in that language. */
 export const PAGE_LINK_HREF_PREFIX = 'page:';

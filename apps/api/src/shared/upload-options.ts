@@ -3,6 +3,8 @@ import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/m
 import { HttpError } from './http-error';
 
 const MAX_SIZE = 5 * 1024 * 1024;
+/** Max size of a file for a page field that takes PDFs (certificates are often larger). */
+const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
 
 export const EXT_BY_MIME: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -10,12 +12,18 @@ export const EXT_BY_MIME: Record<string, string> = {
   'image/webp': 'webp',
 };
 
-// File extension for a validated image mimetype. Throws if unknown (the upload
-// fileFilter already rejects others — this is a belt-and-braces guard).
+export const PDF_MIME = 'application/pdf';
+
+/** Types a page image field with `pdf` takes: the images, plus PDF. */
+export const DOCUMENT_EXT_BY_MIME: Record<string, string> = { ...EXT_BY_MIME, [PDF_MIME]: 'pdf' };
+
+// File extension for a validated upload mimetype (image or PDF). Throws if unknown (each
+// upload's fileFilter already rejects types its route does not take — this is a
+// belt-and-braces guard).
 export function extForMime(mimetype: string): string {
-  const ext = EXT_BY_MIME[mimetype];
+  const ext = DOCUMENT_EXT_BY_MIME[mimetype];
   if (!ext) {
-    throw new HttpError(400, 'INVALID_FILE_TYPE', 'Only jpeg, png, webp are allowed');
+    throw new HttpError(400, 'INVALID_FILE_TYPE', 'Only jpeg, png, webp or pdf are allowed');
   }
   return ext;
 }
@@ -38,5 +46,22 @@ export function imageUploadMemoryOptions(maxFiles = 1): MulterOptions {
     storage: memoryStorage(),
     limits: { fileSize: MAX_SIZE, files: maxFiles },
     fileFilter: imageFileFilter,
+  };
+}
+
+const documentFileFilter: NonNullable<MulterOptions['fileFilter']> = (_req, file, cb) => {
+  if (!(file.mimetype in DOCUMENT_EXT_BY_MIME)) {
+    cb(new HttpError(400, 'INVALID_FILE_TYPE', 'Only pdf, jpeg, png, webp are allowed'), false);
+    return;
+  }
+  cb(null, true);
+};
+
+// In-memory upload of one image or PDF (10 MB) for page fields that take PDFs.
+export function documentUploadMemoryOptions(): MulterOptions {
+  return {
+    storage: memoryStorage(),
+    limits: { fileSize: MAX_DOCUMENT_SIZE, files: 1 },
+    fileFilter: documentFileFilter,
   };
 }

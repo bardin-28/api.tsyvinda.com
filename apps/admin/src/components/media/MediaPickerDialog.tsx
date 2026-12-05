@@ -16,8 +16,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { CheckCircle, FileUpload, Search } from '@mui/icons-material';
-import type { AdminMedia } from '@tsyvinda/shared-types';
+import { CheckCircle, FileUpload, PictureAsPdf, Search } from '@mui/icons-material';
+import { isPdfUrl, type AdminMedia } from '@tsyvinda/shared-types';
 import { MEDIA_ACCEPT, mediaName, useMediaUpload } from './mediaUpload';
 
 const PER_PAGE = 30;
@@ -26,17 +26,20 @@ export interface MediaPickerDialogProps {
   open: boolean;
   /** "Choose image — <label>" */
   label: string;
+  /** Lists PDFs too (a field that takes them); images only by default */
+  acceptPdf?: boolean;
   onClose: () => void;
   onSelect: (media: AdminMedia) => void;
 }
 
 /**
  * WordPress-style "Media library" picker: search, upload new images, pick one. Picking hands
- * back the library image; the field stores its URL.
+ * back the library file; the field stores its URL.
  */
 export const MediaPickerDialog: React.FC<MediaPickerDialogProps> = ({
   open,
   label,
+  acceptPdf = false,
   onClose,
   onSelect,
 }) => {
@@ -61,7 +64,7 @@ export const MediaPickerDialog: React.FC<MediaPickerDialogProps> = ({
         const { data, total: count } = await dataProvider.getList<AdminMedia>('media', {
           pagination: { page: 1, perPage: PER_PAGE },
           sort: { field: 'createdAt', order: 'DESC' },
-          filter: query ? { q: query } : {},
+          filter: { ...(query ? { q: query } : {}), ...(acceptPdf ? {} : { type: 'image' }) },
         });
         if (cancelled) return;
         setItems(data);
@@ -77,7 +80,7 @@ export const MediaPickerDialog: React.FC<MediaPickerDialogProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, query, dataProvider, notify]);
+  }, [open, query, acceptPdf, dataProvider, notify]);
 
   useEffect(() => {
     if (!open) setSelected(null);
@@ -90,7 +93,7 @@ export const MediaPickerDialog: React.FC<MediaPickerDialogProps> = ({
       const { data } = await dataProvider.getList<AdminMedia>('media', {
         pagination: { page: next, perPage: PER_PAGE },
         sort: { field: 'createdAt', order: 'DESC' },
-        filter: query ? { q: query } : {},
+        filter: { ...(query ? { q: query } : {}), ...(acceptPdf ? {} : { type: 'image' }) },
       });
       setItems((current) => [...current, ...data]);
       setPage(next);
@@ -186,7 +189,20 @@ export const MediaPickerDialog: React.FC<MediaPickerDialogProps> = ({
                     '& .MuiImageListItem-img': { height: '100%', objectFit: 'contain' },
                   }}
                 >
-                  <img src={media.url} alt="" loading="lazy" />
+                  {isPdfUrl(media.url) ? (
+                    <Box
+                      sx={{
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <PictureAsPdf sx={{ fontSize: 48, color: 'text.secondary' }} />
+                    </Box>
+                  ) : (
+                    <img src={media.url} alt="" loading="lazy" />
+                  )}
                   <ImageListItemBar
                     title={mediaName(media)}
                     subtitle={media.usages.length ? `Used ${media.usages.length}×` : 'Unused'}
@@ -215,7 +231,7 @@ export const MediaPickerDialog: React.FC<MediaPickerDialogProps> = ({
           disabled={!selected}
           onClick={() => selected && onSelect(selected)}
         >
-          Use this image
+          {acceptPdf ? 'Use this file' : 'Use this image'}
         </Button>
       </DialogActions>
     </Dialog>
