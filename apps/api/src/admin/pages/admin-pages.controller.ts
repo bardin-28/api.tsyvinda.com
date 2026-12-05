@@ -27,7 +27,7 @@ import {
 import { PAGE_KEYS, type PageKey } from '@tsyvinda/shared-types';
 import { ErrorDto } from '../../shared/swagger/error.dto';
 import { HttpError } from '../../shared/http-error';
-import { imageUploadMemoryOptions } from '../../shared/upload-options';
+import { documentUploadMemoryOptions, imageUploadMemoryOptions } from '../../shared/upload-options';
 import { CurrentUser, type AuthUser } from '../../modules/auth/decorators/current-user.decorator';
 import { ADMIN_ACCESS_COOKIE_NAME } from '../../modules/auth/shared/auth.utils';
 import { PagesService } from '../../modules/cms/services/pages.service';
@@ -88,6 +88,33 @@ export class AdminPagesController {
   upload(@CurrentUser() user: AuthUser, @UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new HttpError(400, 'FILE_REQUIRED', 'Choose an image to upload');
     return this.pages.uploadImage(file, user.id);
+  }
+
+  @Post('files')
+  @HttpCode(201)
+  @UseInterceptors(FileInterceptor('file', documentUploadMemoryOptions()))
+  @ApiOperation({
+    summary:
+      'Upload a file for a page image field that takes PDFs (pdf, jpeg, png, webp; 10 MB); returns its URL',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOkResponse({ type: PageImageUploadDto })
+  @ApiResponse({
+    status: 400,
+    description: 'INVALID_FILE_TYPE (also a PDF without the PDF signature) or no file',
+    type: ErrorDto,
+  })
+  @ApiResponse({ status: 413, description: 'File too large', type: ErrorDto })
+  uploadFile(@CurrentUser() user: AuthUser, @UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new HttpError(400, 'FILE_REQUIRED', 'Choose a file to upload');
+    return this.pages.uploadFile(file, user.id);
   }
 
   @Get(':key')

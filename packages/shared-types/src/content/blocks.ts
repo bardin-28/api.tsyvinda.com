@@ -1,4 +1,4 @@
-import type { FieldDefinitions, FieldValues } from './fields';
+import { LINK_URL_MAX, type FieldDefinitions, type FieldValues } from './fields';
 
 // ── Field helpers ───────────────────────────────────────────────────────────
 
@@ -181,6 +181,57 @@ export const BLOCK_DEFINITIONS = {
   aboutExperience: {
     label: 'About — experience',
     fields: { ...sectionHead, experience },
+  },
+  aboutCertifications: {
+    label: 'About — courses & certifications',
+    description:
+      'A slider of certificates. The website hides the whole section while no certificate is shown.',
+    fields: {
+      ...sectionHead,
+      items: {
+        kind: 'list',
+        label: 'Certificates',
+        itemLabel: 'Certificate',
+        help: 'The slider shows them in this order (move them with the arrows)',
+        item: {
+          hidden: {
+            kind: 'boolean',
+            label: 'Hide on website',
+            help: 'Kept here, but not shown in the slider',
+          },
+          file: {
+            kind: 'image',
+            label: 'Certificate',
+            help: 'PDF, jpeg, png or webp of the whole certificate; visitors open it full size',
+            required: true,
+            pdf: { previewField: 'preview' },
+          },
+          preview: {
+            kind: 'image',
+            label: 'Picture of the PDF',
+            help: 'Drawn from the PDF’s first page on upload',
+            generated: true,
+          },
+          title: plain('Course or certificate', {
+            required: true,
+            help: 'As printed on the certificate (one name for every language)',
+          }),
+          issuer: plain('Issued by', { required: true, help: 'e.g. Coursera, AWS, Udemy' }),
+          issuedAt: { kind: 'date', label: 'Issued' },
+          expiresAt: { kind: 'date', label: 'Expires', help: 'Empty when it does not expire' },
+          credentialId: plain('Credential ID'),
+          credentialUrl: {
+            kind: 'text',
+            localized: false,
+            url: true,
+            max: LINK_URL_MAX,
+            label: 'Verification link',
+            help: 'https://… page where anyone can check the certificate',
+          },
+          skills: { kind: 'strings', localized: false, label: 'Skills' },
+        },
+      },
+    },
   },
   aboutRecommendations: {
     label: 'About — recommendations',

@@ -5,7 +5,12 @@ import { Page } from '../entities/page.entity';
 import { PageSlug } from '../entities/page-slug.entity';
 import { DEFAULT_PAGE_CONTENT } from '../seed/default-content';
 import { emptyPageContent, normalizePageContent } from '../content/page-content';
-import { PagesService, normalizeSlugs } from './pages.service';
+import {
+  PagesService,
+  alignToSections,
+  missingFieldsMessage,
+  normalizeSlugs,
+} from './pages.service';
 import type { RevalidationService } from './revalidation.service';
 import type { RoutesService } from './routes.service';
 import type { MediaService } from '../../media/media.service';
@@ -210,6 +215,28 @@ describe('PagesService.uploadImage', () => {
   });
 });
 
+describe('PagesService.uploadFile', () => {
+  it('stores a PDF under pages/ with the pdf extension', async () => {
+    const result = await service.uploadFile({
+      buffer: Buffer.from('%PDF-1.7 …'),
+      mimetype: 'application/pdf',
+    });
+    expect(s3.put).toHaveBeenCalledWith(
+      expect.stringMatching(/^pages\/.+\.pdf$/),
+      expect.any(Buffer),
+      'application/pdf',
+    );
+    expect(result.url).toMatch(/\.pdf$/);
+  });
+
+  it('refuses a file sent as PDF that is not one', async () => {
+    await expect(
+      service.uploadFile({ buffer: Buffer.from('<html>'), mimetype: 'application/pdf' }),
+    ).rejects.toMatchObject({ status: 400, code: 'INVALID_FILE_TYPE' });
+    expect(s3.put).not.toHaveBeenCalled();
+  });
+});
+
 describe('normalizeSlugs', () => {
   it('lowercases, allows Cyrillic and skips empty languages', () => {
     expect(normalizeSlugs({ en: ' About-Me ', uk: 'Про-мене' }, true)).toEqual({
@@ -224,5 +251,42 @@ describe('normalizeSlugs', () => {
       expect(() => normalizeSlugs(slugs, true), JSON.stringify(slugs)).toThrow();
     }
     expect(normalizeSlugs({ en: 'login' }, false)).toEqual({ en: 'login' });
+  });
+});
+
+describe('alignToSections', () => {
+  it('gives a section added to the page after it was saved the seed’s copy', () => {
+    const savedBefore = normalizePageContent('about', DEFAULT_PAGE_CONTENT.about);
+    savedBefore.blocks = savedBefore.blocks.filter((block) => block.type !== 'aboutCertifications');
+    savedBefore.blocks[1]!.data.tag = '09';
+
+    const aligned = alignToSections('about', savedBefore);
+
+    const certifications = aligned.blocks[3]!;
+    expect(certifications.type).toBe('aboutCertifications');
+    expect(certifications.data.title).toEqual(
+      DEFAULT_PAGE_CONTENT.about.blocks.find((block) => block.type === 'aboutCertifications')!.data
+        .title,
+    );
+    // Stored sections keep their (edited) content
+    expect(aligned.blocks[1]!.data.tag).toBe('09');
+    expect(aligned.blocks.filter((block) => block.type === 'aboutCertifications')).toHaveLength(1);
+  });
+
+  it('adds nothing to content that has every section', () => {
+    const stored = normalizePageContent('cookie-policy', DEFAULT_PAGE_CONTENT['cookie-policy']);
+    expect(alignToSections('cookie-policy', stored)).toEqual(stored);
+  });
+});
+
+describe('missingFieldsMessage', () => {
+  it('names the languages with empty translated fields', () => {
+    expect(missingFieldsMessage(['draft.blocks.3.data.items.0.issuer'])).toBe(
+      'Fill in the required fields',
+    );
+    expect(missingFieldsMessage(['draft.blocks.3.data.items.0.issuer', 'draft.title.uk'])).toBe(
+      'Fill in the required fields — empty in UK (switch the language in the top bar)',
+    );
+    expect(missingFieldsMessage(['draft.title.en', 'draft.seo.title.uk'])).toContain('EN, UK');
   });
 });

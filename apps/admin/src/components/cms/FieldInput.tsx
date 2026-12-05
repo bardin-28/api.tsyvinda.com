@@ -36,6 +36,7 @@ function helperText(def: FieldDefinition, localized: boolean, locale: Locale): s
   const parts = [
     def.help,
     def.kind === 'text' && def.markup ? MARKUP_HELP : undefined,
+    def.kind === 'text' && def.url ? 'Starts with https://' : undefined,
     def.kind === 'strings' ? 'One per line' : undefined,
     localized ? `In ${locale.toUpperCase()}` : undefined,
     def.required ? 'Required' : undefined,
@@ -118,6 +119,7 @@ export const FieldInput: React.FC<FieldInputProps> = ({ name, def, locale, base 
         <TextInput
           source={def.localized ? `${source}.${locale}` : source}
           label={def.label}
+          type={def.url ? 'url' : undefined}
           multiline={def.multiline}
           minRows={def.multiline ? 2 : undefined}
           validate={maxLength(max)}
@@ -174,6 +176,7 @@ export const FieldInput: React.FC<FieldInputProps> = ({ name, def, locale, base 
           label={def.label}
           helperText={helperText(def, false, locale)}
           crop={def.crop}
+          pdf={def.pdf ? { previewSource: join(base, def.pdf.previewField) } : undefined}
         />
       );
     case 'pageLink':
@@ -224,15 +227,17 @@ export const FieldInput: React.FC<FieldInputProps> = ({ name, def, locale, base 
   }
 };
 
-/** Every field of a definition, in order. */
+/** Every field of a definition, in order; `generated` fields are filled in by other inputs. */
 export const FieldInputs: React.FC<{ defs: FieldDefinitions; locale: Locale; base?: string }> = ({
   defs,
   locale,
   base,
 }) => (
   <>
-    {Object.entries(defs).map(([name, def]) => (
-      <FieldInput key={name} name={name} def={def} locale={locale} base={base} />
-    ))}
+    {Object.entries(defs)
+      .filter(([, def]) => !(def.kind === 'image' && def.generated))
+      .map(([name, def]) => (
+        <FieldInput key={name} name={name} def={def} locale={locale} base={base} />
+      ))}
   </>
 );

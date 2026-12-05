@@ -16,6 +16,7 @@ const pagesMock = {
   get: vi.fn(),
   save: vi.fn(),
   uploadImage: vi.fn(),
+  uploadFile: vi.fn(),
   updateSlugs: vi.fn(),
 };
 const signedInAdmin = {
@@ -94,6 +95,35 @@ describe('Admin pages', () => {
       .attach('image', Buffer.from('%PDF'), { filename: 'a.pdf', contentType: 'application/pdf' });
     expect(pdf.status).toBe(400);
     const empty = await request(app.getHttpServer()).post('/pages/uploads');
+    expect(empty.body.error.code).toBe('FILE_REQUIRED');
+  });
+
+  it('uploads a PDF or an image for fields that take PDFs and refuses other types', async () => {
+    pagesMock.uploadFile.mockResolvedValue({ url: 'https://cdn.example/pages/a.pdf' });
+    const pdf = await request(app.getHttpServer())
+      .post('/pages/files')
+      .attach('file', Buffer.from('%PDF-1.7'), {
+        filename: 'a.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(pdf.status).toBe(201);
+    expect(pdf.body).toEqual({ url: 'https://cdn.example/pages/a.pdf' });
+    expect(pagesMock.uploadFile).toHaveBeenCalledWith(
+      expect.objectContaining({ mimetype: 'application/pdf' }),
+      'admin-1',
+    );
+
+    const image = await request(app.getHttpServer())
+      .post('/pages/files')
+      .attach('file', Buffer.from('png'), { filename: 'a.png', contentType: 'image/png' });
+    expect(image.status).toBe(201);
+
+    const text = await request(app.getHttpServer())
+      .post('/pages/files')
+      .attach('file', Buffer.from('hi'), { filename: 'a.txt', contentType: 'text/plain' });
+    expect(text.status).toBe(400);
+    expect(text.body.error.code).toBe('INVALID_FILE_TYPE');
+    const empty = await request(app.getHttpServer()).post('/pages/files');
     expect(empty.body.error.code).toBe('FILE_REQUIRED');
   });
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { ILike, In, type DataSource, type FindOptionsWhere } from 'typeorm';
+import { ILike, In, Like, type DataSource, type FindOptionsWhere } from 'typeorm';
 import {
   PAGE_DEFINITIONS,
   isPageKey,
@@ -9,7 +9,7 @@ import {
 } from '@tsyvinda/shared-types';
 import { HttpError } from '../../shared/http-error';
 import { S3Service } from '../../shared/s3/s3.service';
-import { extForMime } from '../../shared/upload-options';
+import { PDF_MIME, extForMime } from '../../shared/upload-options';
 import { uuidv7 } from '../../shared/uuid-v7';
 import { Page } from '../cms/entities/page.entity';
 import { PostTranslation } from '../posts/entities/post-translation.entity';
@@ -142,12 +142,26 @@ export class MediaService {
 
   async list(params: {
     q?: string;
+    /** Only images or only PDFs; both when absent */
+    type?: 'image' | 'pdf';
     page: number;
     perPage: number;
   }): Promise<{ items: AdminMedia[]; total: number }> {
-    const where: FindOptionsWhere<Media>[] | undefined = params.q
-      ? [{ fileName: ILike(`%${params.q}%`) }, { url: ILike(`%${params.q}%`) }]
-      : undefined;
+    const typeWhere: FindOptionsWhere<Media> =
+      params.type === 'image'
+        ? { mimeType: Like('image/%') }
+        : params.type === 'pdf'
+          ? { mimeType: PDF_MIME }
+          : {};
+    let where: FindOptionsWhere<Media>[] | undefined;
+    if (params.q) {
+      where = [
+        { ...typeWhere, fileName: ILike(`%${params.q}%`) },
+        { ...typeWhere, url: ILike(`%${params.q}%`) },
+      ];
+    } else if (params.type) {
+      where = [typeWhere];
+    }
     const [rows, total] = await this.ds.getRepository(Media).findAndCount({
       where,
       relations: { uploadedBy: true },

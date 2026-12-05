@@ -6,6 +6,7 @@ import {
   LOCALES,
   RICH_TEXT_MAX,
   isPageKey,
+  isPdfUrl,
   type FieldDefinition,
   type FieldDefinitions,
   type FieldValues,
@@ -22,6 +23,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+/** A `url` text: an http(s) address without spaces */
+const LINK_URL_REGEX = /^https?:\/\/\S+$/i;
 
 function textMax(def: FieldDefinition): number {
   if (def.kind === 'text')
@@ -84,9 +87,16 @@ function normalizeField(
   switch (def.kind) {
     case 'text': {
       const max = textMax(def);
+      const normalizeText = (entry: unknown, entryPath: string): string => {
+        const text = normalizeString(entry, max, entryPath, errors);
+        if (def.url && text !== '' && !LINK_URL_REGEX.test(text)) {
+          errors[entryPath] = 'Must be a link starting with https://';
+        }
+        return text;
+      };
       return def.localized
-        ? perLocale(value, path, errors, (entry, p) => normalizeString(entry, max, p, errors))
-        : normalizeString(value, max, path, errors);
+        ? perLocale(value, path, errors, normalizeText)
+        : normalizeText(value, path);
     }
     case 'strings': {
       const max = textMax(def);
@@ -136,6 +146,10 @@ function normalizeField(
         value.length > IMAGE_URL_MAX
       ) {
         errors[path] = 'Must be an uploaded image URL';
+        return null;
+      }
+      if (!def.pdf && isPdfUrl(value)) {
+        errors[path] = 'Must be an image (jpeg, png or webp), not a PDF';
         return null;
       }
       return value;

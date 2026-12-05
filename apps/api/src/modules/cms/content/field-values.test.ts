@@ -11,6 +11,7 @@ import {
 const defs = {
   title: { kind: 'text', localized: true, label: 'Title', required: true, max: 10 },
   org: { kind: 'text', localized: false, label: 'Org' },
+  website: { kind: 'text', localized: false, url: true, label: 'Website' },
   chips: { kind: 'strings', localized: false, label: 'Chips' },
   bullets: { kind: 'strings', localized: true, label: 'Bullets' },
   body: { kind: 'richText', label: 'Body' },
@@ -42,6 +43,7 @@ describe('normalizeFieldValues', () => {
     expect(values).toEqual({
       title: { en: 'Hi', uk: '' },
       org: '',
+      website: '',
       chips: ['a', 'b'],
       bullets: { en: [], uk: [] },
       body: { en: '', uk: '' },
@@ -68,6 +70,34 @@ describe('normalizeFieldValues', () => {
       link: 'Unknown page',
       'rows.0.name': 'Must have one value per language (en, uk)',
     });
+  });
+
+  it('accepts an http(s) link in a url text and refuses anything else', () => {
+    expect(normalize({ website: ' https://example.com/verify?id=1 ' })).toEqual({
+      values: expect.objectContaining({ website: 'https://example.com/verify?id=1' }),
+      errors: {},
+    });
+    for (const website of ['javascript:alert(1)', 'example.com', 'https://bad link']) {
+      expect(normalize({ website }).errors, website).toEqual({
+        website: 'Must be a link starting with https://',
+      });
+    }
+  });
+
+  it('takes a PDF only in an image field with the pdf option', () => {
+    const fileDefs = {
+      photo: { kind: 'image', label: 'Photo' },
+      certificate: { kind: 'image', label: 'Certificate', pdf: { previewField: 'preview' } },
+    } as const satisfies FieldDefinitions;
+    const errors: FieldErrors = {};
+    const values = normalizeFieldValues(
+      fileDefs,
+      { photo: 'https://cdn.example/pages/a.pdf', certificate: 'https://cdn.example/pages/b.PDF' },
+      '',
+      errors,
+    );
+    expect(errors).toEqual({ photo: 'Must be an image (jpeg, png or webp), not a PDF' });
+    expect(values).toEqual({ photo: null, certificate: 'https://cdn.example/pages/b.PDF' });
   });
 
   it('sanitizes rich text, keeping page links and securing external ones', () => {

@@ -49,6 +49,7 @@ export const PAGE_DEFINITIONS = {
       { type: 'aboutHero' },
       { type: 'aboutStack', anchor: 'stack' },
       { type: 'aboutExperience', anchor: 'experience' },
+      { type: 'aboutCertifications', anchor: 'certifications' },
       { type: 'aboutRecommendations', anchor: 'recommendations' },
       { type: 'aboutEducation', anchor: 'education' },
       { type: 'ctaBanner' },

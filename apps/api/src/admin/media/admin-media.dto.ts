@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class ListMediaQueryDto {
   @ApiPropertyOptional({ description: 'Matches the file name or URL' })
@@ -8,6 +8,14 @@ export class ListMediaQueryDto {
   @IsString()
   @MaxLength(200)
   q?: string;
+
+  @ApiPropertyOptional({
+    enum: ['image', 'pdf'],
+    description: 'Only images or only PDFs (default: both)',
+  })
+  @IsOptional()
+  @IsIn(['image', 'pdf'])
+  type?: 'image' | 'pdf';
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

@@ -43,11 +43,12 @@ export class AdminMediaController {
   constructor(private readonly media: MediaService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Library images, newest first, with where each is used' })
+  @ApiOperation({ summary: 'Library files (images, PDFs), newest first, with where each is used' })
   @ApiOkResponse({ type: AdminMediaListDto })
   list(@Query() query: ListMediaQueryDto) {
     return this.media.list({
       q: query.q?.trim() || undefined,
+      type: query.type,
       page: query.page ?? 1,
       perPage: query.perPage ?? 40,
     });

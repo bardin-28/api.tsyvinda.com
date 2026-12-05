@@ -133,9 +133,15 @@ Plan/report: `docs/plans/cms-pages.md`, `docs/reports/cms-pages.md`. Port of the
   and `<title>`, the website appends " — <site name>" except on Home), `seo.description` (OG description = `og:description`
   and meta description), `seo.ogImageUrl` (OG image), keywords, noindex — no separate social title (the public API still sends a
   deprecated `socialTitle` = title for older websites). No shared content: each page keeps its own copy. The API validates content with
-  them (`normalizePageContent` always returns exactly the page's sections, matched by position + type), the admin
+  them (`normalizePageContent` always returns exactly the page's sections; each takes the next stored section
+  **of its type, in order** — so a section inserted into a page's `sections` never shifts the others' content;
+  the admin's `alignToSections` gives a section a stored page lacks the seed's copy), the admin
   renders forms from them (`components/cms/FieldInput.tsx`), the seed uses them. **New section** = block
-  definition + page's `sections` + seed + the website's zod schema and view. **New page** = definition +
+  definition + page's `sections` + seed + the website's zod schema and view (+ a data migration when existing
+  content needs changing, e.g. eyebrow renumbering — see `1780900000000-AboutCertificationsSection`). An `image`
+  field with `pdf: { previewField }` also takes a PDF (`POST /admin/pages/files`, 10 MB, `%PDF-` signature
+  checked; image-only fields refuse `.pdf` URLs); the admin draws the PDF's first page (`pdfjs-dist`, lazy chunk)
+  into the sibling `generated` image field, which the form never shows. **New page** = definition +
   `seed/default-content.ts` + website view.
 - `src/modules/cms/`: entities (`pages` draft jsonb with every text as `{ en, uk }` + `version` lock,
   `page_revisions` live snapshots, `page_slugs` per-language segments with history — one current per
@@ -229,6 +235,8 @@ throws on missing/invalid env. No `@nestjs/config` — failing fast on boot is t
 - **TurnstileInterceptor ordering** — after `FileInterceptor` on multipart routes.
 - **Security headers**: API = `src/shared/security-headers.ts` (`securityHeaders()` in `index.ts`): Helmet with a JSON-only CSP (`default-src 'none'`, `frame-ancestors 'none'`), HSTS 2y + includeSubDomains, COEP `require-corp`, `X-Frame-Options: DENY`, plus `Permissions-Policy`. `/docs*` (Swagger) gets Helmet without CSP/COEP so its init script loads — don't merge them. Admin = `apps/admin/security-headers.conf`, `include`d at server level **and** in every `location` with its own `add_header` (nginx drops inherited ones otherwise); its CSP `connect-src` placeholder `__ADMIN_API_ORIGIN__` is filled from `ADMIN_PUBLIC_API_URL` in the Dockerfile build stage.
 - `AppDataSource` in `src/db/database.ts` exists only for the `db:migration:*` CLI; it shares `dataSourceOptions` with `TypeOrmModule.forRoot`. Don't delete it.
+- **A migration file exports only its class**: TypeORM instantiates every export of a file under `src/db/migrations/` (an exported helper crashes boot and the prod migration Job). Put pure helpers in `src/db/content-changes/`.
+- Local stack: only `apps/api/src` (api) and `apps/admin/src` + `packages/shared-types/src` (admin) are mounted. After changing shared-types, rebuild the api image (`docker compose up -d --build app`) — otherwise the admin (source) and the api (baked `dist`) disagree about page sections.
 - `@nestjs/throttler` sets its own rate-limit response headers (not the old `express-rate-limit` draft-7 headers).
 - Use `docker compose` (v2, space), not `docker-compose` (v1, Python, broken on macOS).
 - Postgres major-version upgrades require dump/restore (volume data format is version-tied).

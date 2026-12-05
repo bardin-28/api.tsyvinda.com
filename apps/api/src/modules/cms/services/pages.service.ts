@@ -20,6 +20,7 @@ import {
   type PageKey,
 } from '@tsyvinda/shared-types';
 import { HttpError } from '../../../shared/http-error';
+import { PDF_MIME } from '../../../shared/upload-options';
 import { MediaService } from '../../media/media.service';
 import { User } from '../../users/entities/user.entity';
 import { Page } from '../entities/page.entity';
@@ -33,11 +34,15 @@ import {
   translationProgress,
 } from '../content/page-content';
 import type { RouteIndex } from '../content/route-index';
+import { DEFAULT_PAGE_CONTENT } from '../seed/default-content';
 import { RevalidationService } from './revalidation.service';
 import { RoutesService } from './routes.service';
 
 /** S3 folder of images uploaded from the page editor. */
 export const PAGE_IMAGE_FOLDER = 'pages';
+
+/** First bytes of every PDF file. */
+const PDF_SIGNATURE = Buffer.from('%PDF-');
 
 export const pageNotFound = () => new HttpError(404, 'PAGE_NOT_FOUND', 'Page not found');
 
@@ -83,6 +88,20 @@ export class PagesService {
     userId?: string,
   ): Promise<{ url: string }> {
     return { url: await this.media.storeUrl(file, PAGE_IMAGE_FOLDER, userId) };
+  }
+
+  /**
+   * Stores an image or a PDF for a field that takes PDFs (`pdf` option); a file sent as PDF must
+   * start with the PDF signature.
+   */
+  async uploadFile(
+    file: { buffer: Buffer; mimetype: string; originalname?: string; size?: number },
+    userId?: string,
+  ): Promise<{ url: string }> {
+    if (file.mimetype === PDF_MIME && !file.buffer.subarray(0, 5).equals(PDF_SIGNATURE)) {
+      throw new HttpError(400, 'INVALID_FILE_TYPE', 'The file is not a PDF');
+    }
+    return this.uploadImage(file, userId);
   }
 
   async list(): Promise<AdminPageListItem[]> {
@@ -134,7 +153,7 @@ export class PagesService {
     const enabledLocales = normalizeEnabledLocales(input.enabledLocales);
     const missing = missingRequired(draft, enabledLocales);
     if (missing.length > 0) {
-      throw new HttpError(400, 'VALIDATION_FAILED', 'Fill in the required fields', {
+      throw new HttpError(400, 'VALIDATION_FAILED', missingFieldsMessage(missing), {
         fieldErrors: Object.fromEntries(missing.map((path) => [path, 'Required'])),
       });
     }
@@ -278,16 +297,50 @@ export class PagesService {
 }
 
 /**
- * Stored content in the page's current fixed sections (content saved before a section list
- * changed gets the new list, matched by position and type), so the editor's section indexes
- * always line up with the definition. Unreadable content is returned as stored.
+ * Stored content in the page's current fixed sections, so the editor's section indexes always
+ * line up with the definition. Content saved before a section was added to the page gets that
+ * section with the seed's copy (see `withSeedForMissingSections`). Unreadable content is
+ * returned as stored.
  */
-function alignToSections(key: PageKey, content: PageContent): PageContent {
+export function alignToSections(key: PageKey, content: PageContent): PageContent {
   try {
-    return normalizePageContent(key, content);
+    return normalizePageContent(key, withSeedForMissingSections(key, content));
   } catch {
     return content;
   }
+}
+
+/**
+ * Appends the seed's sections the stored content has fewer of than the seed (a section added to
+ * the page's definition after the page was saved). normalizePageContent matches sections by type
+ * in order, so stored sections keep their content and an added one starts from the seed's text
+ * instead of empty required fields the editor would have to fill before saving anything else.
+ */
+function withSeedForMissingSections(key: PageKey, content: PageContent): PageContent {
+  const storedCountByType = new Map<string, number>();
+  for (const block of content.blocks) {
+    storedCountByType.set(block.type, (storedCountByType.get(block.type) ?? 0) + 1);
+  }
+  const missingSeedBlocks = DEFAULT_PAGE_CONTENT[key].blocks.filter((seedBlock) => {
+    const storedLeft = storedCountByType.get(seedBlock.type) ?? 0;
+    if (storedLeft === 0) return true;
+    storedCountByType.set(seedBlock.type, storedLeft - 1);
+    return false;
+  });
+  return { ...content, blocks: [...content.blocks, ...missingSeedBlocks] };
+}
+
+/**
+ * "Fill in the required fields", naming the languages with empty translated fields: the editor
+ * shows one language at a time, so an empty field in the other one has no visible input.
+ */
+export function missingFieldsMessage(missingPaths: string[]): string {
+  const languages = LOCALES.filter((locale) =>
+    missingPaths.some((path) => path.endsWith(`.${locale}`)),
+  );
+  if (languages.length === 0) return 'Fill in the required fields';
+  const names = languages.map((locale) => locale.toUpperCase()).join(', ');
+  return `Fill in the required fields — empty in ${names} (switch the language in the top bar)`;
 }
 
 /** Old address of a page: its current path with the last segment swapped. */

@@ -87,8 +87,10 @@ function validationError(errors: FieldErrors): HttpError {
  * Content as sent by the admin panel → canonical PageContent, or 400 with field errors.
  *
  * Sections are fixed per page (PAGE_DEFINITIONS[key].sections): the result always has exactly
- * those, in that order, with their hardcoded anchors. A sent section is matched by position and
- * type; a missing or mismatched one starts empty. Extra sections are ignored.
+ * those, in that order, with their hardcoded anchors. Each section takes the next sent section of
+ * its type, in the sent order (so a page with three `richText` sections keeps them in order, and a
+ * section added to the definition between others does not shift their content); a section with
+ * no sent match starts empty. Extra sections are ignored.
  */
 export function normalizePageContent(key: PageKey, raw: unknown): PageContent {
   const errors: FieldErrors = {};
@@ -104,11 +106,18 @@ export function normalizePageContent(key: PageKey, raw: unknown): PageContent {
     errors[`${DRAFT}.blocks`] = 'Must be a list';
   const rawBlocks: unknown[] = Array.isArray(source.blocks) ? source.blocks : [];
 
+  // Sent sections of each type, in the sent order; every page section takes the first one left
+  const sentBlocksByType = new Map<string, Record<string, unknown>[]>();
+  for (const candidate of rawBlocks) {
+    if (!isRecord(candidate) || typeof candidate.type !== 'string') continue;
+    const sameType = sentBlocksByType.get(candidate.type) ?? [];
+    sameType.push(candidate);
+    sentBlocksByType.set(candidate.type, sameType);
+  }
+
   const ids = new Set<string>();
   const blocks: DraftBlock[] = PAGE_DEFINITIONS[key].sections.map((section, index) => {
-    const candidate = rawBlocks[index];
-    const rawBlock: Record<string, unknown> =
-      isRecord(candidate) && candidate.type === section.type ? candidate : {};
+    const rawBlock: Record<string, unknown> = sentBlocksByType.get(section.type)?.shift() ?? {};
     const id =
       typeof rawBlock.id === 'string' && UUID_REGEX.test(rawBlock.id) && !ids.has(rawBlock.id)
         ? rawBlock.id

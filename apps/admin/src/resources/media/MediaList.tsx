@@ -26,8 +26,14 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { ContentCopy, DeleteOutlined, FileUpload, OpenInNew } from '@mui/icons-material';
-import type { AdminMedia, MediaUsage } from '@tsyvinda/shared-types';
+import {
+  ContentCopy,
+  DeleteOutlined,
+  FileUpload,
+  OpenInNew,
+  PictureAsPdf,
+} from '@mui/icons-material';
+import { isPdfUrl, type AdminMedia, type MediaUsage } from '@tsyvinda/shared-types';
 import { formatDateTime } from '../../lib/dateFormat';
 import {
   MEDIA_ACCEPT,
@@ -119,13 +125,32 @@ const MediaCard: React.FC<{ media: AdminMedia }> = ({ media }) => {
 
   return (
     <Card variant="outlined" sx={{ display: 'flex', flexDirection: 'column' }}>
-      <CardMedia
-        component="img"
-        image={media.url}
-        alt={mediaName(media)}
-        loading="lazy"
-        sx={{ aspectRatio: '4 / 3', objectFit: 'contain', bgcolor: 'action.hover' }}
-      />
+      {isPdfUrl(media.url) ? (
+        <Box
+          component="a"
+          href={media.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${mediaName(media)}`}
+          sx={{
+            aspectRatio: '4 / 3',
+            bgcolor: 'action.hover',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <PictureAsPdf sx={{ fontSize: 56, color: 'text.secondary' }} />
+        </Box>
+      ) : (
+        <CardMedia
+          component="img"
+          image={media.url}
+          alt={mediaName(media)}
+          loading="lazy"
+          sx={{ aspectRatio: '4 / 3', objectFit: 'contain', bgcolor: 'action.hover' }}
+        />
+      )}
       <CardContent sx={{ flex: 1, py: 1.5, '&:last-child': { pb: 1.5 } }}>
         <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
           {mediaName(media)}
